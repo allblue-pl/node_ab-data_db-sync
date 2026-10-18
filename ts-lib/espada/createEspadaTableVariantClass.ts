@@ -6,9 +6,11 @@ import path from "path";
 import { findPackage, getETable, getETableVariant, type ETable, type ETableVariant } from "./helpers.ts";
 import abDataDefToPHPStan from "./abDataDefToPHPStan.ts";
 import { getFieldType, getPHPStanType } from "./createEspadaTableClass.ts";
+import type { EspadaInfo } from "./sync_Espada_Async.ts";
+import type PHPStanTypes from "./PHPStanTypes.ts";
 
-function createEspadaTableVariantClass(scheme: DataScheme, packagePaths: Array<string>,
-        tableDefVariant: TableDefVariant): void {
+function createEspadaTableVariantClass(scheme: DataScheme, info: EspadaInfo,
+        phpStanTypes: PHPStanTypes, packagePaths: Array<string>, tableDefVariant: TableDefVariant): void {
     let eTable = getETable(tableDefVariant.def);
     let eTableVariant = getETableVariant(tableDefVariant);
 
@@ -18,14 +20,14 @@ function createEspadaTableVariantClass(scheme: DataScheme, packagePaths: Array<s
         return;
     }
 
-    createClass(scheme, packagePath, eTableVariant, eTable);
+    createClass(scheme, info, phpStanTypes, packagePath, eTableVariant, eTable);
     // createClass_Child(packagePath, table);
 };
 export default createEspadaTableVariantClass;
 
 
-function createClass(scheme: DataScheme, packagePath: string, eTableVariant: ETableVariant,
-        eTable: ETable): void {
+function createClass(scheme: DataScheme, info: EspadaInfo, phpStanTypes: PHPStanTypes,
+        packagePath: string, eTableVariant: ETableVariant, eTable: ETable): void {
     let content = '';
     content += 
 `<?php namespace EC\\${eTableVariant.packageName}\\_TableVariants;
@@ -160,6 +162,24 @@ abstract class _T${eTableVariant.name} extends _T${eTable.name} {
     fs.writeFileSync(path.join(packagePath, "classes", "_TableVariants", `_T${eTableVariant.name}.php`), 
             content.replaceAll("\n", "\r\n"));
     // abLog.success(`Saved Table: ${eTableVariant.fullName}.`);
+
+    /* PHPStan Types */
+    let tablesTypes = phpStanTypes.getSubtypes("TableVariants");
+    let tableTypes = tablesTypes.addSubtypes(eTable.fullName);
+    let rowTypeNames = [
+        `${eTable.fullName}`,
+        `${eTable.fullName}_Insert`,
+        `${eTable.fullName}_Update`,
+        `${eTable.fullName}_Variant`,
+    ];
+    for (let rowTypeName of rowTypeNames) {
+        tableTypes.addType({
+            className: `_TV${eTable.name}`,
+            classPath: `EC\\${eTable.packageName}\\_TableVariants\\_T${eTable.name}`,
+            label: `${rowTypeName}`,
+            name: `_T_TVR${rowTypeName}`,
+        });
+    }
 };
 
 

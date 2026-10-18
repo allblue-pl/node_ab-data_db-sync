@@ -6,4 +6,5 @@ export type EspadaInfo = {
     requestsPath: string;
     requestsNamespace: string;
     esitePath: string;
+    projectPath: string;
 };

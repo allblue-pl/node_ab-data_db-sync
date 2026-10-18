@@ -1,30 +1,31 @@
-import { ABDField, abdFields as f, RequestDef } from "ab-data";
+import { RequestDef } from "ab-data";
 import abLog from "ab-log";
 import fs from "fs";
 import path from "path";
 import type { ABDataDefPreset, DataScheme } from "ab-data";
 import abDataDefToPHPStan from "./abDataDefToPHPStan.ts";
-import { abDataDefTypes as t } from "ab-data";
-import { table } from "console";
-import helper from "ab-data/ts-lib/helper.ts";
 import { getETable } from "./helpers.ts";
+import type PHPStanTypes from "./PHPStanTypes.ts";
+import type { EspadaInfo } from "./sync_Espada_Async.ts";
 
-function createEspadaRequestClass(scheme: DataScheme, packagePath: string, 
-        namespace: string, requestName: string, requestDef: RequestDef): void {
+function createEspadaRequestClass(scheme: DataScheme, info: EspadaInfo, 
+        phpStanTypes: PHPStanTypes, requestName: string, 
+        requestDef: RequestDef): void {
     
     try {
-        createClass(scheme, packagePath, namespace, requestName, requestDef);
+        createClass(scheme, info, phpStanTypes, requestName, requestDef);
     } catch (e) {
         console.error(abLog.cError(
-                `Error creating espada request '${namespace}:${requestName}'.`), 
+                `Error creating espada request '${info.requestsNamespace}:${requestName}'.`), 
                 e);
     }
 };
 export default createEspadaRequestClass;
 
 
-function createClass(scheme: DataScheme, packagePath: string, namespace: string, 
-        requestName: string, requestDef: RequestDef): void {
+function createClass(scheme: DataScheme, info: EspadaInfo, 
+        phpStanTypes: PHPStanTypes, requestName: string, 
+        requestDef: RequestDef): void {
     let tableNames: Array<string> = [];
     let actionNames = requestDef.getActionNames();
 
@@ -153,7 +154,7 @@ abstract class _R${requestName} extends RRequest {`
     content += `}`;
 
     let content_Start =
-`<?php namespace EC\\${namespace}\\_Requests;
+`<?php namespace EC\\${info.requestsNamespace}\\_Requests;
 defined('_ESPADA') or die(NO_ACCESS);
 
 use E, EC;
@@ -179,9 +180,33 @@ use EC\\ABData\\RRequest;
 
     content = content_Start + content;
 
-    fs.writeFileSync(path.join(packagePath, namespace, "classes", "_Requests", 
-            `_R${requestName}.php`), content.replaceAll("\n", "\r\n"));
+    fs.writeFileSync(path.join(info.requestsPath, info.requestsNamespace, 
+            "classes", "_Requests", `_R${requestName}.php`), 
+            content.replaceAll("\n", "\r\n"));
     // abLog.success(`Saved Request: ${requestName}.`);
+
+    /* PHPStan Types */
+    let requestsTypes = phpStanTypes.getSubtypes("Requests");
+    let requestTypes = requestsTypes.addSubtypes(requestName);
+    for (let actionName of actionNames) {
+        let actionTypes = requestTypes.addSubtypes(actionName);
+        let actionSubtypes = [ 
+            "Success",
+            "Success_Raw",
+            "Failure",
+            "Failure_Raw",
+            "Result",
+            "Result_Raw",
+        ];
+        for (let actionSubtype of actionSubtypes) {
+            actionTypes.addType({
+                label: `${actionName}_${actionSubtype}`,
+                name: `_T_R${requestName}_${actionName}_${actionSubtype}`,
+                classPath: `EC\\${info.appPkgName}\\_Requests\\_R${requestName}`,
+                className: `_R${requestName}`,
+            });
+        }
+    }
 };
 
 function getPHPStanFromDef(scheme: DataScheme, def: ABDataDefPreset, 

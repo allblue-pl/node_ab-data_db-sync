@@ -1,11 +1,12 @@
-import { ABDataDefObjectPresetType, type DataScheme } from "ab-data";
+import { type DataScheme } from "ab-data";
 import abDataDefToPHPStan from "./abDataDefToPHPStan.ts";
 import fs from "node:fs";
-import abLog from "ab-log";
 import path from "node:path";
 import type { EspadaInfo } from "./sync_Espada_Async.ts";
+import type PHPStanTypes from "./PHPStanTypes.ts";
 
-export function createEspadaTypes(scheme: DataScheme, info: EspadaInfo): void {
+export function createEspadaTypes(scheme: DataScheme, info: EspadaInfo, 
+        phpStanTypes: PHPStanTypes): void {
     let typeNames = scheme.typeNames;
 
     let content = 
@@ -45,4 +46,15 @@ class _ABTypes {`;
             "ABDataTypes", "classes", "_Types", "_ABTypes.php");
     fs.writeFileSync(fsPath, content);
     // abLog.success(`Saved: ${fsPath}.`);
+
+    /* PHPStan Types */
+    let types = phpStanTypes.getSubtypes("Types");
+    for (let typeName of typeNames) {
+        types.addType({
+            label: typeName,
+            className: "_Types",
+            classPath: "EC\\ABDataTypes\\_Types",
+            name: `_T_${typeName}`,
+        });
+    }
 }

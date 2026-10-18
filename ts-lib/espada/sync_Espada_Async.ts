@@ -1,4 +1,4 @@
-import { DataScheme, type TableDef_ValidatorInfo } from "ab-data";
+import abData, { DataScheme, type TableDef_ValidatorInfo } from "ab-data";
 import fs from "node:fs";
 import path from "node:path";
 import createEspadaTableClass from "./createEspadaTableClass.ts";
@@ -7,9 +7,20 @@ import abFS from "ab-fs";
 import createEspadaRequestClass from "./createEspadaRequestClass.ts";
 import { createEspadaTypes } from "./createEspadaTypes.ts";
 import createEspadaTableVariantClass from "./createEspadaTableVariantClass.ts";
+import PHPStanTypes from "./PHPStanTypes.ts";
 
 export default async function sync_Espada_Async(scheme: DataScheme, info: EspadaInfo): 
         Promise<void> {
+    let phpStanTypes = new PHPStanTypes({
+        label: "Types",
+        type: "subtypes",
+        types: [],
+    });
+    phpStanTypes.addSubtypes("Requests");
+    phpStanTypes.addSubtypes("Tables");
+    phpStanTypes.addSubtypes("TableVariants");
+    phpStanTypes.addSubtypes("Types");
+
     let packagePaths = [];
     let packageDirs = fs.readdirSync(path.join(info.path, 'esite', 'packages'));
     for (let packageDir of packageDirs)
@@ -34,8 +45,10 @@ export default async function sync_Espada_Async(scheme: DataScheme, info: Espada
         abFS.mkdirRecursiveSync(destFSPath);
     }
 
-    for (let tableName of scheme.tableNames)
-        createEspadaTableClass(scheme, packagePaths, scheme.getTableDef(tableName));
+    for (let tableName of scheme.tableNames) {
+        createEspadaTableClass(scheme, phpStanTypes, packagePaths, 
+                scheme.getTableDef(tableName));
+    }
 
     /* Tables Variants */
     let tableVariantFSPaths: Array<string> = [];
@@ -57,7 +70,7 @@ export default async function sync_Espada_Async(scheme: DataScheme, info: Espada
     }
 
     for (let tableVariantName of scheme.tableVariantNames) {
-        createEspadaTableVariantClass(scheme, packagePaths, 
+        createEspadaTableVariantClass(scheme, info, phpStanTypes, packagePaths, 
                 scheme.getTableDefVariant(tableVariantName));
     }
 
@@ -70,8 +83,8 @@ export default async function sync_Espada_Async(scheme: DataScheme, info: Espada
 
     for (let requestName of scheme.requestNames) {
         let requestDef = scheme.getRequestDef(requestName);
-        createEspadaRequestClass(scheme, info.requestsPath, info.requestsNamespace, 
-                requestName, requestDef);
+        createEspadaRequestClass(scheme, info, phpStanTypes,  requestName, 
+                requestDef);
     }
 
     /* Types */
@@ -81,10 +94,21 @@ export default async function sync_Espada_Async(scheme: DataScheme, info: Espada
         abFS.rmdirRecursiveSync(typesFSPath);
     abFS.mkdirRecursiveSync(typesFSPath);
 
-    createEspadaTypes(scheme, info);
+    createEspadaTypes(scheme, info, phpStanTypes);
 
     /* Validators */
     syncValidatorsAndTableIds(scheme, info);
+
+
+    /* PHPStan */
+    let dABDataFSPath = path.join(info.projectPath, ".ab-data");
+    if (!fs.existsSync(dABDataFSPath))
+        fs.mkdirSync(dABDataFSPath);
+    let dABDataTypesFSPath = path.join(dABDataFSPath, "types.json");
+    if (fs.existsSync(dABDataTypesFSPath))
+        fs.unlinkSync(dABDataTypesFSPath);
+    fs.writeFileSync(dABDataTypesFSPath, JSON.stringify(
+            phpStanTypes.getTypeInfos()));
 }
 
 function syncValidatorsAndTableIds(scheme: DataScheme, info: EspadaInfo): void {
@@ -115,4 +139,5 @@ export type EspadaInfo = {
     requestsNamespace: string,
 
     esitePath: string,
+    projectPath: string,
 };
