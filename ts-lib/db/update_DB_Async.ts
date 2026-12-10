@@ -20,7 +20,7 @@ export default async function update_DB_Async(scheme: DataScheme,
     for (let tableDef of actions.tables.create) {
         let query_Create = TableInfo.GetQuery_Create(
                 dbInfo.dbVersion, scheme, tableDef) + 
-                ' ENGINE=InnoDB DEFAULT CHARSET=utf8';
+                ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
         let r = await db.query_Execute_Async(query_Create);
         if (!r)
             throw new Error(`Cannot create table '${tableDef.name}'.`);

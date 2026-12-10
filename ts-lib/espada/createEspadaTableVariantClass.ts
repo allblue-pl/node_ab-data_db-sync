@@ -61,10 +61,28 @@ use Override;
 
     content += `
  * }
+
+ * @phpstan-type _T_TVR${eTableVariant.fullName}_Variant array{`;
+
+    for (let [ columnName, field ] of eTableVariant.tableVariant.columns) {
+        let phpStanType = getPHPStanType(scheme, field, "select");
+
+        content += `
+ *     ${columnName}: ${phpStanType},`;
+    }
+
+    for (let [ columnName, field ] of eTableVariant.tableVariant.columns_Extra) {
+        let phpStanType = getPHPStanType(scheme, field, "select");
+
+        content += `
+ *     ${columnName}?: ${phpStanType},`;
+    }
+
+    content += `
+ *     ...<string,mixed>}
  */
 abstract class _T${eTableVariant.name} extends _T${eTable.name} {
     /**
-     *
      * @param _T_TVR${eTableVariant.fullName} $row
      * @return _T_TVR${eTableVariant.fullName}
      */
@@ -81,8 +99,7 @@ abstract class _T${eTableVariant.name} extends _T${eTable.name} {
         return $rows;
     }
 
-    // /**
-    //  *
+    // /*
     //  * @param array|null $row
     //  * @return _T_TVR${eTableVariant.fullName}|null
     //  */
@@ -92,13 +109,22 @@ abstract class _T${eTableVariant.name} extends _T${eTable.name} {
     // }
 
     // /**
-    //  *
     //  * @param array $rows
     //  * @return list<_T_TVR${eTableVariant.fullName}>
     //  */
     // static public function CastRows(array $rows): array {
     //     return $rows;
     // }
+
+    /**
+     * @param _T${eTableVariant.name} $table
+     * @param _T_TVR${eTableVariant.fullName}_Variant $row
+     * @return _T_TVR${eTableVariant.fullName}
+     */
+    static public function RawVariantRow(TTable $table, array $row): array {
+        /* @phpstan-ignore return.type */
+        return $table->stripRow($row);
+    }
 
 
     public function __construct(MDatabase $db, $tablePrefix = '${eTableVariant.tableVariant.def.alias}') {
@@ -165,17 +191,17 @@ abstract class _T${eTableVariant.name} extends _T${eTable.name} {
 
     /* PHPStan Types */
     let tablesTypes = phpStanTypes.getSubtypes("TableVariants");
-    let tableTypes = tablesTypes.addSubtypes(eTable.fullName);
+    let tableTypes = tablesTypes.addSubtypes(eTableVariant.fullName);
     let rowTypeNames = [
-        `${eTable.fullName}`,
-        `${eTable.fullName}_Insert`,
-        `${eTable.fullName}_Update`,
-        `${eTable.fullName}_Variant`,
+        `${eTableVariant.fullName}`,
+        `${eTableVariant.fullName}_Insert`,
+        `${eTableVariant.fullName}_Update`,
+        `${eTableVariant.fullName}_Variant`,
     ];
     for (let rowTypeName of rowTypeNames) {
         tableTypes.addType({
-            className: `_TV${eTable.name}`,
-            classPath: `EC\\${eTable.packageName}\\_TableVariants\\_T${eTable.name}`,
+            className: `_TV${eTableVariant.name}`,
+            classPath: `EC\\${eTableVariant.packageName}\\_TableVariants\\_T${eTableVariant.name}`,
             label: `${rowTypeName}`,
             name: `_T_TVR${rowTypeName}`,
         });
